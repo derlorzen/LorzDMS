@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.2 – 2026-12-03
+
+- **Prüfung: „Erneut analysieren“ für markierte Dokumente** (neben „bestätigen“ und „löschen“). Die Dokumente verschwinden kurz aus der Liste und kommen nach der Analyse mit neuem Vorschlag zurück. Einzeln geht das weiter über den Knopf in der Detailansicht.
+
 ## 0.3.1 – 2026-12-03
 
 - **Prüfung: „Alle markieren“** über der Liste (mit Zwischenstand, wenn nur ein Teil markiert ist). Markieren geht jetzt auch bei Dokumenten ohne Ordnervorschlag; „Vorschläge bestätigen“ zählt nur die freigebbaren.
