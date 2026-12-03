@@ -20,6 +20,21 @@ export default function Review({ id, go, me }: { id?: number; go: (to: string) =
     setSelected((s) => (s.every((x) => ids.has(x)) ? s : s.filter((x) => ids.has(x))));
   }, [list.data]);
 
+  // Neu analysierte Dokumente sind kurz nicht in der Liste: nachladen, bis sie zurück sind (max. 5 Minuten)
+  const [pending, setPending] = useState<{ ids: number[]; since: number }>({ ids: [], since: 0 });
+  useEffect(() => {
+    const back = new Set(items.map((d) => d.id));
+    setPending((p) => (p.ids.some((x) => back.has(x)) ? { ...p, ids: p.ids.filter((x) => !back.has(x)) } : p));
+  }, [list.data]);
+  useEffect(() => {
+    if (!pending.ids.length) return;
+    const timer = window.setInterval(() => {
+      if (Date.now() - pending.since > 5 * 60 * 1000) setPending({ ids: [], since: 0 });
+      else list.reload();
+    }, 5000);
+    return () => window.clearInterval(timer);
+  }, [pending, list.reload]);
+
   const approvable = selected.filter((x) => items.find((d) => d.id === x)?.target_folder_drive_id);
   const deletable = selected.filter((x) => DELETABLE.includes(items.find((d) => d.id === x)?.state ?? ""));
   const allSelected = items.length > 0 && selected.length === items.length;
@@ -38,7 +53,11 @@ export default function Review({ id, go, me }: { id?: number; go: (to: string) =
   const approveBatch = () =>
     act.run(async () => report(await api.send<BatchResult>("POST", "documents/approve-batch", { ids: approvable }), "freigegeben"));
   const reprocessBatch = () =>
-    act.run(async () => report(await api.send<BatchResult>("POST", "documents/reprocess-batch", { ids: selected }), "neu analysiert"));
+    act.run(async () => {
+      const r = await api.send<BatchResult>("POST", "documents/reprocess-batch", { ids: selected });
+      setPending({ ids: r.results.filter((x) => x.ok).map((x) => x.id), since: Date.now() });
+      report(r, "neu analysiert");
+    });
   const deleteBatch = () => {
     const n = deletable.length;
     if (!window.confirm(`${n === 1 ? "1 Dokument" : `${n} Dokumente`} wirklich löschen?\n\n` +
@@ -68,6 +87,7 @@ export default function Review({ id, go, me }: { id?: number; go: (to: string) =
         )}
       </div>
       <ErrorBox error={list.error || act.error} />
+      {pending.ids.length > 0 && <Notice>{pending.ids.length} Dokument(e) werden neu analysiert und erscheinen danach wieder in der Liste …</Notice>}
       {items.length === 0 ? (
         <Notice tone="ok">Keine Dokumente zur Prüfung.</Notice>
       ) : (
