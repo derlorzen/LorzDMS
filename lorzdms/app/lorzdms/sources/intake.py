@@ -28,6 +28,10 @@ def register(
     email_meta: dict | None = None, priority: int = 100,
 ) -> int | None:
     """Legt ein Dokument an und reiht die Verarbeitung ein. ``None`` = bereits bekannt."""
+    if kind != "upload" and db.one(
+        "SELECT 1 FROM deleted_documents WHERE source_kind=? AND source_ref=?", (kind, ref)
+    ):
+        return None  # vom Benutzer gelöscht (z. B. Spam) – nicht erneut importieren
     now = db.utcnow()
     try:
         cur = db.execute(

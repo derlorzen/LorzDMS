@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import json
+import shutil
 from typing import Any
 
 from . import db, jobqueue, services
+from .config import get_settings
 from .pipeline import naming, processor, states
 from .pipeline.processor import journal, load, set_state, update
 
@@ -71,6 +73,46 @@ def skip(doc_id: int, user_id: int) -> None:
     set_state(doc, states.EXCLUDED)
     journal(doc_id, "review", "info", "Verarbeitung übersprungen", user=user_id)
     db.audit("document.skip", user_id, f"document:{doc_id}")
+
+
+# Löschen ist nur in ruhenden Zuständen vor der Ablage erlaubt: Dateien in Drive werden nie angefasst.
+DELETABLE = {states.NEEDS_REVIEW, states.OBSERVED, states.EXCLUDED, states.DUPLICATE, states.FAILED, states.QUARANTINED}
+
+
+def delete(doc_id: int, user_id: int) -> None:
+    """Entfernt ein Dokument aus LorzDMS (z. B. Spam).
+
+    Gelöscht werden der Datensatz, Text/Suchindex, Journal, Fristen und lokale Arbeitsdateien.
+    Die Quelle (Gmail-Nachricht, Drive-Datei, Datei im lokalen Eingang) bleibt unverändert;
+    ein Merkeintrag verhindert, dass sie beim nächsten Abgleich erneut importiert wird.
+    """
+    doc = load(doc_id)
+    if doc["state"] not in DELETABLE:
+        raise ActionError(f"Dokument im Zustand '{doc['state']}' kann nicht gelöscht werden")
+    if doc.get("drive_file_id") and doc["source_kind"] != "drive":
+        raise ActionError("Dokument liegt bereits im Drive-Archiv und kann hier nicht gelöscht werden")
+    now = db.utcnow()
+    with db.tx(immediate=True) as c:
+        c.execute(
+            "INSERT OR IGNORE INTO deleted_documents(source_kind, source_ref, original_filename, sha256, deleted_at, deleted_by)"
+            " VALUES (?,?,?,?,?,?)",
+            (doc["source_kind"], doc["source_ref"], doc["original_filename"], doc.get("sha256"), now, user_id),
+        )
+        c.execute(
+            "UPDATE jobs SET state='cancelled', finished_at=?, updated_at=? WHERE state='queued' "
+            "AND kind IN ('process_document','enrich_document') AND json_extract(payload,'$.document_id')=?",
+            (now, now, doc_id),
+        )
+        c.execute("UPDATE documents SET duplicate_of=NULL WHERE duplicate_of=?", (doc_id,))
+        c.execute("DELETE FROM deadlines WHERE document_id=?", (doc_id,))
+        c.execute("DELETE FROM drive_operations WHERE document_id=?", (doc_id,))
+        c.execute("DELETE FROM documents_fts WHERE rowid=?", (doc_id,))
+        c.execute("DELETE FROM documents WHERE id=?", (doc_id,))
+    s = get_settings()
+    shutil.rmtree(s.temp_dir / f"doc-{doc_id}", ignore_errors=True)
+    (s.cache_dir / "preview" / f"doc-{doc_id}").unlink(missing_ok=True)
+    db.audit("document.delete", user_id, f"document:{doc_id}", source=doc["source_kind"],
+             filename=doc["original_filename"], state=doc["state"])
 
 
 def _resume_state(doc: dict, *, force_ocr: bool = False) -> str:

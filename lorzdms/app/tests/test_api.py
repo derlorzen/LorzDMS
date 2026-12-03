@@ -152,3 +152,18 @@ def test_decider_provider_configuration(client):
     assert state["ai_provider"]["has_key"] is True
     assert "test-key" not in str(state)
     assert crypto.get_secret("ai_api_key") == "test-key"
+
+
+def test_delete_documents_api(client):
+    client.get("/api/me", headers=H1)
+    ids = []
+    for name in ("a.pdf", "b.pdf"):
+        r = client.post("/api/documents/upload", files={"files": (name, synth.text_pdf([name + " Spam"]))}, headers=H1)
+        ids.append(r.json()["results"][0]["document_id"])
+    db.execute("UPDATE documents SET state='needs_review'")
+    assert client.delete(f"/api/documents/{ids[0]}", headers=H1).json() == {"ok": True}
+    assert client.get(f"/api/documents/{ids[0]}", headers=H1).status_code == 404
+    r = client.post("/api/documents/delete-batch", json={"ids": [ids[1], 9999]}, headers=H1).json()
+    assert [x["ok"] for x in r["results"]] == [True, False]
+    assert db.one("SELECT COUNT(*) FROM documents")[0] == 0
+    assert db.one("SELECT COUNT(*) FROM audit_log WHERE action='document.delete'")[0] == 2

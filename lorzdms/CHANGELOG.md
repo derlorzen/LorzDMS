@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.1 – 2026-12-03
+
+- **Prüfung: „Alle markieren“** über der Liste (mit Zwischenstand, wenn nur ein Teil markiert ist). Markieren geht jetzt auch bei Dokumenten ohne Ordnervorschlag; „Vorschläge bestätigen“ zählt nur die freigebbaren.
+- **Löschen** einzelner Dokumente (Knopf in der Detailansicht) und aller markierten (in der Prüfung), jeweils mit Sicherheitsabfrage. Gedacht für Spam und Fehlimporte. Gelöscht werden Eintrag, Text, Suchindex, Fristen und lokale Arbeitsdateien. Die Quelle bleibt unverändert (Gmail nur lesend, Drive-Dateien werden nie gelöscht); eine Merkliste verhindert, dass dieselbe Mail-Anlage oder Drive-Datei beim nächsten Abgleich wieder importiert wird. Ein bewusster erneuter Upload bleibt möglich.
+- Löschen geht nur vor der Ablage (Prüfung, beobachtet, ausgeschlossen, Duplikat, fehlgeschlagen, Quarantäne). Bereits archivierte Dokumente lassen sich hier nicht löschen.
+
 ## 0.3.0 – 2026-12-03
 
 - **Suche in natürlicher Sprache** („Frag LorzDMS“ in der Dokumentübersicht), z. B. „zeige mir Arztberichte mit Blutbild von Anton“. Die Frage wird in Filter übersetzt (Person, Art, Typ, Tag, Stichworte, Absender, Zeitraum), die als Chips erscheinen und einzeln entfernt werden können. Stichworte sind mit ODER verknüpft; bei 0 Treffern zeigt LorzDMS, wie viele es ohne Stichworte wären.
