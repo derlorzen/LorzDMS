@@ -6,7 +6,9 @@ import { CaseAssign, DeadlineForm, DeadlineTable, TagEditor } from "./Organize";
 
 type Journal = { id: number; ts: string; step: string; status: string; message: string; data: Record<string, unknown> | null };
 
-export default function DocDetail({ id, me, onDone }: { id: number; me: Me; onDone?: () => void }) {
+export const DELETABLE = ["needs_review", "observed", "excluded", "duplicate", "failed", "quarantined"];
+
+export default function DocDetail({ id, me, onDone, onDeleted }: { id: number; me: Me; onDone?: () => void; onDeleted?: () => void }) {
   const doc = useApi<Doc>(`documents/${id}`, [id]);
   const text = useApi<{ text: string; method: string | null }>(`documents/${id}/text`, [id]);
   const journal = useApi<Journal[]>(`documents/${id}/journal`, [id]);
@@ -58,6 +60,17 @@ export default function DocDetail({ id, me, onDone }: { id: number; me: Me; onDo
       journal.reload();
       onDone?.();
     });
+
+  const remove = () => {
+    if (!window.confirm(`Dokument „${d.target_name ?? d.original_filename}“ wirklich löschen?\n\n` +
+      "Es wird aus LorzDMS entfernt und beim nächsten Abgleich nicht erneut importiert. " +
+      "Die Quelle (z. B. die Gmail-Nachricht) bleibt unverändert. Das lässt sich nicht rückgängig machen.")) return;
+    act.run(async () => {
+      await api.send("DELETE", `documents/${id}`);
+      onDone?.();
+      onDeleted?.();
+    });
+  };
 
   return (
     <div className="grid gap-4 xl:grid-cols-5">
@@ -168,6 +181,7 @@ export default function DocDetail({ id, me, onDone }: { id: number; me: Me; onDo
               )}
               {reviewable && <button className="btn" disabled={act.busy} onClick={() => simple("skip")}>{t("skip")}</button>}
               {d.state === "done" && <button className="btn btn-danger" disabled={act.busy} onClick={() => simple("undo")}>{t("undo")}</button>}
+              {DELETABLE.includes(d.state) && <button className="btn btn-danger ml-auto" disabled={act.busy} onClick={remove}>{t("delete")}</button>}
             </div>
           )}
         </div>

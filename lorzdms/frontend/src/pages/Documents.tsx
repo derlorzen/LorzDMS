@@ -68,7 +68,7 @@ export default function Documents({ id, go, me }: { id?: number; go: (to: string
     return (
       <>
         <button className="btn" onClick={() => window.history.length > 1 ? window.history.back() : go("documents")}>← {t("documents")}</button>
-        <DocDetail id={id} me={me} />
+        <DocDetail id={id} me={me} onDeleted={() => go("documents")} />
       </>
     );
   }

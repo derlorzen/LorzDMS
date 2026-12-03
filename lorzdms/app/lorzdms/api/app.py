@@ -415,6 +415,24 @@ def register_routes(app: FastAPI) -> None:
                 out.append({"id": i, "ok": False, "error": getattr(exc, "detail", str(exc))})
         return {"results": out}
 
+    @app.post("/api/documents/delete-batch")
+    def delete_batch(ids: list[int] = Body(..., embed=True), user: User = Depends(editor)):
+        out = []
+        for i in ids[:200]:
+            try:
+                get_doc_for(user, i)
+                actions.delete(i, user.id)
+                out.append({"id": i, "ok": True})
+            except (actions.ActionError, HTTPException) as exc:
+                out.append({"id": i, "ok": False, "error": getattr(exc, "detail", str(exc))})
+        return {"results": out}
+
+    @app.delete("/api/documents/{doc_id}")
+    def delete_document(doc_id: int, user: User = Depends(editor)):
+        get_doc_for(user, doc_id)
+        actions.delete(doc_id, user.id)
+        return {"ok": True}
+
     @app.post("/api/documents/{doc_id}/skip")
     def skip(doc_id: int, user: User = Depends(editor)):
         get_doc_for(user, doc_id)

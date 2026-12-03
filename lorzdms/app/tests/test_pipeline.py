@@ -323,3 +323,52 @@ def test_retry_failed_ocr_reprocesses_document(fake, tree, account, monkeypatch)
     d = doc(doc_id)
     assert d["state"] == states.OBSERVED and d["error"] is None
     assert "Musterhosting" in db.one("SELECT text FROM document_text WHERE document_id=?", (doc_id,))[0]
+
+
+def test_delete_review_documents_without_reimport(fake, tree, account, settings):
+    appsettings.set("processing_mode", "review")
+    pdf = synth.text_pdf(synth.DOCS["bescheid"])
+    a, _ = intake.register_upload(pdf, "spam.pdf", None)
+    fid = fake.add_file("spam2.pdf", synth.text_pdf(synth.DOCS["rechnung"]), tree["inbox"])
+    sid = drive_source(account, tree["inbox"])
+    intake.sync_source(sid)
+    drain()
+    b = db.one("SELECT id FROM documents WHERE source_kind='drive'")[0]
+    assert doc(a)["state"] == doc(b)["state"] == states.NEEDS_REVIEW
+    files_before = set(fake.files)
+    actions.delete(a, None)
+    actions.delete(b, None)
+    assert db.one("SELECT COUNT(*) FROM documents")[0] == 0
+    assert db.one("SELECT COUNT(*) FROM documents_fts")[0] == 0
+    assert not (settings.temp_dir / f"doc-{a}").exists()
+    assert set(fake.files) == files_before and fid in fake.files  # Drive bleibt unangetastet
+    # Erneuter Abgleich importiert die gelöschte Drive-Datei nicht wieder
+    intake.sync_source(sid)
+    assert db.one("SELECT COUNT(*) FROM documents WHERE source_kind='drive'")[0] == 0
+    # bewusster erneuter Upload bleibt möglich
+    assert intake.register_upload(pdf, "doch.pdf", None)[1] == "created"
+    drain()
+    c = db.one("SELECT id FROM documents WHERE source_kind='upload'")[0]
+    actions.approve(c, None, folder_drive_id=tree["vers"])
+    drain()
+    with pytest.raises(actions.ActionError):
+        actions.delete(c, None)  # bereits archiviert
+
+
+def test_delete_never_reuses_id_and_respects_running_jobs(fake, tree, account, settings):
+    appsettings.set("processing_mode", "review")
+    a, _ = intake.register_upload(synth.text_pdf(["Spam eins"]), "a.pdf", None)
+    drain()
+    pages = settings.cache_dir / "pages"
+    pages.mkdir(parents=True, exist_ok=True)
+    (pages / f"doc-{a}-p1-w600.png").write_bytes(b"x")
+    # laufender Job blockiert das Löschen
+    jid = jobqueue.enqueue("enrich_document", {"document_id": a})
+    db.execute("UPDATE jobs SET state='running' WHERE id=?", (jid,))
+    with pytest.raises(actions.ActionError):
+        actions.delete(a, None)
+    db.execute("UPDATE jobs SET state='done' WHERE id=?", (jid,))
+    actions.delete(a, None)
+    assert not list(pages.glob(f"doc-{a}-*"))
+    b, _ = intake.register_upload(synth.text_pdf(["Neu"]), "b.pdf", None)
+    assert b > a
