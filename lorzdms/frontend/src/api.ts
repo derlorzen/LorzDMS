@@ -116,3 +116,30 @@ export type TagCount = { tag: string; count: number };
 
 export type Folder = { id: number; account_id: number; drive_id: string; name: string; path: string; role: string; description: string | null };
 export type Me = { id: number; name: string; role: "none" | "viewer" | "editor" | "admin" };
+
+export type SearchPlan = {
+  persons: string[];
+  subtypes: string[];
+  document_types: string[];
+  tags: string[];
+  keywords: string[];
+  sender: string | null;
+  date_from: string | null;
+  date_to: string | null;
+  source: "ki" | "regeln" | "manuell";
+  note: string | null;
+};
+export type SearchResult = { plan: SearchPlan; note: string | null; total: number; items: Doc[]; relaxed_total: number | null };
+export type HouseholdMember = { name: string; aliases: string[] };
+export type SearchSettings = {
+  enabled: boolean;
+  base_url: string;
+  model: string;
+  has_own_key: boolean;
+  ai_available: boolean;
+  ai_reason: string | null;
+  household_members: HouseholdMember[];
+  documents_with_text: number;
+  documents_enriched: number;
+  enrich_jobs_open: number;
+};

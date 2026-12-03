@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.0 – 2026-12-03
+
+- **Suche in natürlicher Sprache** („Frag LorzDMS“ in der Dokumentübersicht), z. B. „zeige mir Arztberichte mit Blutbild von Anton“. Die Frage wird in Filter übersetzt (Person, Art, Typ, Tag, Stichworte, Absender, Zeitraum), die als Chips erscheinen und einzeln entfernt werden können. Stichworte sind mit ODER verknüpft; bei 0 Treffern zeigt LorzDMS, wie viele es ohne Stichworte wären.
+- Übersetzung per KI (OpenAI-kompatibel, Standard NVIDIA build.nvidia.com, Modell `nvidia/nemotron-3.5-lightning-30b-a3b`). Dabei geht nur die Frage samt Namens-, Typ- und Tag-Liste hinaus, keine Dokumentinhalte. Ohne KI greift eine einfache Übersetzung nach Regeln.
+- **Familienmitglieder** (Einstellungen → Suche) mit beliebigen Schreibweisen, auch früheren Nachnamen. Dokumente werden beim Import zugeordnet: über Empfänger und genannte Personen, im Fließtext nur bei vollem Namen; die KI entscheidet im Zweifel aus der festen Liste. Bei genau einer Person wird das Feld `person` gesetzt, falls leer.
+- **Suchmerkmale beim Import**: Untertyp aus fester Liste (z. B. Arztbericht, Laborbefund, Rezept, Steuerbescheid), 5–15 Stichworte inkl. Oberbegriffen, die nicht wörtlich im Text stehen (z. B. „Blutbild“ bei Hämoglobin/Leukozyten), und eine Kurzzusammenfassung. Ein KI-Fehler blockiert die Ablage nie.
+- **Bestand verschlagworten**: Testmenge (25) oder alle fehlenden Dokumente als Hintergrundjobs, ohne neues OCR; bei Rate-Limits wird später wiederholt.
+- Suchindex um Personen, Stichworte/Tags/Untertyp und Zusammenfassung erweitert (gewichtete Relevanz) und wird nach der Analyse aktualisiert, nicht erst nach der Ablage. Beim Update wird der Index einmalig neu aufgebaut.
+
 ## 0.2.0 – 2026-11-27
 
 - **Fristen und Erinnerungen**: Fälligkeitsdaten und erkannte Fristen (Zahlung, Kündigung, Widerspruch, Antwort, Termin, Wiedervorlage) werden bei der Analyse als Fristen übernommen; berechnete Fristen sind als „bitte prüfen“ markiert. Fristen lassen sich manuell anlegen, erledigen, verwerfen und verschieben. Verworfene Fristen tauchen bei erneuter Analyse nicht wieder auf.

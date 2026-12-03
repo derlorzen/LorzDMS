@@ -29,7 +29,7 @@ from ..pipeline import naming, rules, states, nvidia_ocr
 from ..pipeline.processor import load
 from ..pipeline.text import ocr_available
 from ..sources import intake
-from . import organize_routes
+from . import organize_routes, search_routes
 from .deps import User, current_user, require, visible_clause
 
 log = logging.getLogger("lorzdms.api")
@@ -847,6 +847,7 @@ def register_routes(app: FastAPI) -> None:
         return {"ok": True}
 
     organize_routes.register(app)
+    search_routes.register(app, doc_out)
 
     # Oberfläche ----------------------------------------------------------------
     @app.get("/", include_in_schema=False)

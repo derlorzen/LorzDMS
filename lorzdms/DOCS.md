@@ -88,6 +88,29 @@ Ergebnisse überprüft haben.
 - **Tags** vergibt die KI oder eine Regel; Sie können sie in der Dokumentansicht ändern und unter
   *Tags* umbenennen, zusammenführen oder entfernen. Tags werden nur in LorzDMS gespeichert, nicht in Drive.
 
+## Suche in natürlicher Sprache
+
+In der Dokumentübersicht nimmt das Feld „Frag LorzDMS“ Fragen wie „zeige mir Arztberichte mit
+Blutbild von Anton“ oder „Rechnungen von der Telekom 2024“ entgegen. Die Frage wird in Filter
+übersetzt, die als Chips über den Treffern stehen; jeder Chip lässt sich entfernen.
+
+Einrichtung unter Einstellungen → „Suche in natürlicher Sprache“:
+
+1. **Familienmitglieder** eintragen, mit allen Schreibweisen (z. B. `Anton` mit
+   `Anton Nachname, Anton Geburtsname`). Ein bloßer Vorname im Fließtext genügt nicht für die
+   Zuordnung, im Empfänger oder in der Personenliste schon.
+2. **KI für Suche und Stichworte** einschalten. Standard ist NVIDIA build.nvidia.com
+   (`https://integrate.api.nvidia.com/v1`, Modell `nvidia/nemotron-3.5-lightning-30b-a3b`).
+   Ohne eigenen Key wird der Key der NVIDIA-OCR mitgenutzt. Externe KI muss unter
+   „Verarbeitung“ freigegeben sein.
+3. **Bestand verschlagworten**: zuerst „Testmenge (25)“, Ergebnisse prüfen, dann „Alle fehlenden“.
+
+Beim Import ermittelt LorzDMS zusätzlich Bezugsperson(en), einen Untertyp aus fester Liste,
+Stichworte und eine Kurzzusammenfassung (sichtbar im Journal des Dokuments). Dafür gehen bis zu
+8.000 Zeichen Text an den KI-Dienst. Bei der Suche geht nur die Frage samt Namens-, Typ- und
+Tag-Liste hinaus. Ohne KI übersetzt eine einfache Regel-Logik (Namen, Dokumentarten, Jahre,
+restliche Wörter als Stichworte).
+
 ## Migration des bestehenden Gmail-PDF-Imports
 
 Ihr bisheriger Import bleibt unverändert aktiv. Empfohlenes Vorgehen:
