@@ -75,7 +75,7 @@ export default function SearchSettings() {
         <p className="text-xs muted">Beim Import gehen Textauszüge (max. 8.000 Zeichen) an den Dienst, um Untertyp, Stichworte und Kurzzusammenfassung zu ermitteln. Bei der Suche geht nur die Frage samt Namens-, Typ- und Tag-Liste hinaus. Externe KI muss unter „Verarbeitung“ freigegeben sein.</p>
         <div className="border-t border-slate-200 pt-3 dark:border-slate-800">
           <div className="h2">Bestand verschlagworten</div>
-          <p className="text-sm">{d.documents_enriched} von {d.documents_with_text} Dokumenten haben Suchmerkmale{d.enrich_jobs_open ? `, ${d.enrich_jobs_open} in Arbeit` : ""}.</p>
+          <p className="text-sm">{d.documents_enriched} von {d.documents_with_text} Dokumenten sind per KI verschlagwortet{d.enrich_jobs_open ? `, ${d.enrich_jobs_open} in Arbeit` : ""}.</p>
           <p className="text-xs muted">Text liegt schon vor, es wird nichts neu gescannt. Erst eine Testmenge prüfen, dann den Rest.</p>
           <div className="mt-2 flex flex-wrap gap-2">
             <button className="btn" disabled={act.busy || missing <= 0} onClick={() => enrich(25)}>Testmenge (25)</button>

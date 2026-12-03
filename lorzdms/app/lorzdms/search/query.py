@@ -242,10 +242,17 @@ def build(plan: SearchPlan, vis: str, *, with_keywords: bool = True) -> tuple[st
         if plan.subtypes:
             conds.append(f"{sub} IN ({','.join('?' * len(plan.subtypes))})")
             params += plan.subtypes
-        if plan.document_types:
-            prefix = f"{sub} IS NULL AND " if plan.subtypes else ""
-            conds.append(f"({prefix}d.document_type IN ({','.join('?' * len(plan.document_types))}))")
-            params += plan.document_types
+        # Ein Dokumenttyp, der zugleich als Untertyp gewünscht ist (z. B. „Rechnung“), gilt als allgemeine
+        # Anfrage und schließt spezialisierte Untertypen ein (Arztrechnung …). Die übrigen Typen dienen
+        # nur als Ersatz für noch nicht verschlagwortete Dokumente, damit „Arztberichte“ eng bleibt.
+        broad = [t for t in plan.document_types if not plan.subtypes or t in plan.subtypes]
+        legacy = [t for t in plan.document_types if t not in broad]
+        if broad:
+            conds.append(f"d.document_type IN ({','.join('?' * len(broad))})")
+            params += broad
+        if legacy:
+            conds.append(f"({sub} IS NULL AND d.document_type IN ({','.join('?' * len(legacy))}))")
+            params += legacy
         where.append("(" + " OR ".join(conds) + ")")
     if plan.tags:
         where.append(f"EXISTS (SELECT 1 FROM json_each({TAGS}) tg WHERE lower(tg.value) IN ({','.join('?' * len(plan.tags))}))")

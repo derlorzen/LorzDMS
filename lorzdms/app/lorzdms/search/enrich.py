@@ -131,7 +131,9 @@ def apply(doc_id: int, *, use_ai: bool = True, strict: bool = False) -> dict:
 
 
 def missing_ids(limit: int, *, only_missing: bool = True) -> list[int]:
-    cond = "AND (NOT json_valid(d.metadata) OR json_type(d.metadata, '$.search_meta') IS NULL)" if only_missing else ""
+    # „Fehlend“ = noch keine erfolgreiche KI-Anreicherung (auch nur per Regeln oder nach KI-Fehler angereichert)
+    cond = ("AND (NOT json_valid(d.metadata) OR json_extract(d.metadata, '$.search_meta.method') IS NOT 'ai' "
+            "OR json_extract(d.metadata, '$.search_meta.error') IS NOT NULL)") if only_missing else ""
     rows = db.query(
         "SELECT d.id FROM documents d JOIN document_text t ON t.document_id=d.id "
         f"WHERE d.state NOT IN ('new','fetched','validated','failed','quarantined','excluded') {cond} "

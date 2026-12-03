@@ -44,7 +44,8 @@ def status() -> dict:
     except providers.ProviderError as exc:
         ai, why = False, str(exc)
     row = db.one(
-        "SELECT COUNT(*) n, SUM(CASE WHEN json_valid(metadata) AND json_type(metadata, '$.search_meta') IS NOT NULL THEN 1 ELSE 0 END) e "
+        "SELECT COUNT(*) n, SUM(CASE WHEN json_valid(metadata) AND json_extract(metadata, '$.search_meta.method') = 'ai' "
+        "AND json_extract(metadata, '$.search_meta.error') IS NULL THEN 1 ELSE 0 END) e "
         "FROM documents d JOIN document_text t ON t.document_id=d.id")
     open_jobs = db.one("SELECT COUNT(*) n FROM jobs WHERE kind='enrich_document' AND state IN ('queued','running')")["n"]
     return {

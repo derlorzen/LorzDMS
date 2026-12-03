@@ -219,3 +219,31 @@ def test_llm_config_requires_external_permission(settings, monkeypatch):
         llm.config()
     appsettings.set("allow_external_ai", True)
     assert llm.config().model == llm.DEFAULT_MODEL
+
+
+def test_rules_only_documents_stay_eligible_for_ai_backfill(members, fake_ai):
+    answers, _ = fake_ai
+    rules_only = doc_with("Zeugnis für Kai Lorenzen", {})
+    enrich.apply(rules_only, use_ai=False)
+    failed = doc_with(LAB, {})
+    answers["enrich"] = providers.ProviderError("KI-Suche: HTTP 503")
+    enrich.apply(failed)
+    answers["enrich"] = {"subtype": "Laborbefund", "keywords": ["Blutbild"], "summary": "x", "persons": []}
+    done = doc_with(LAB, {})
+    enrich.apply(done)
+    assert set(enrich.missing_ids(50)) == {rules_only, failed}
+    assert set(enrich.missing_ids(50, only_missing=False)) == {rules_only, failed, done}
+
+
+def test_generic_type_includes_specialized_subtypes(members):
+    plain = doc_with("Rechnung", {"subtype": "Rechnung", "search_meta": {}}, document_type="Rechnung")
+    medical = doc_with("Rechnung Arzt", {"subtype": "Arztrechnung", "search_meta": {}}, document_type="Rechnung")
+    legacy = doc_with("Rechnung alt", {}, document_type="Rechnung")
+    lab = doc_with(LAB, {"subtype": "Laborbefund", "search_meta": {}})
+    report = doc_with("Arztbrief", {"subtype": "Arztbericht", "search_meta": {}})
+    old_medical = doc_with("Befund alt", {})
+    ids = lambda plan: {r["id"] for r in query.run(plan, "1=1", 50, 0)[1]}  # noqa: E731
+    assert ids(query.SearchPlan(subtypes=["Rechnung"], document_types=["Rechnung"])) == {plain, medical, legacy}
+    # „Arztberichte“ bleibt eng: Laborbefunde gleichen Typs nicht, unverschlagwortete schon
+    assert ids(query.SearchPlan(subtypes=["Arztbericht"], document_types=["Medizinische Unterlage"])) == {report, old_medical}
+    assert lab not in ids(query.SearchPlan(subtypes=["Arztbericht"], document_types=["Medizinische Unterlage"]))
