@@ -93,10 +93,16 @@ def delete(doc_id: int, user_id: int) -> None:
         raise ActionError("Dokument liegt bereits im Drive-Archiv und kann hier nicht gelöscht werden")
     now = db.utcnow()
     with db.tx(immediate=True) as c:
+        running = c.execute(
+            "SELECT 1 FROM jobs WHERE state='running' AND kind IN ('process_document','enrich_document') "
+            "AND json_extract(payload,'$.document_id')=?", (doc_id,),
+        ).fetchone()
+        if running:
+            raise ActionError("Dokument wird gerade verarbeitet – bitte gleich noch einmal versuchen")
         c.execute(
-            "INSERT OR IGNORE INTO deleted_documents(source_kind, source_ref, original_filename, sha256, deleted_at, deleted_by)"
-            " VALUES (?,?,?,?,?,?)",
-            (doc["source_kind"], doc["source_ref"], doc["original_filename"], doc.get("sha256"), now, user_id),
+            "INSERT OR REPLACE INTO deleted_documents(document_id, source_kind, source_ref, original_filename, sha256, deleted_at, deleted_by)"
+            " VALUES (?,?,?,?,?,?,?)",
+            (doc_id, doc["source_kind"], doc["source_ref"], doc["original_filename"], doc.get("sha256"), now, user_id),
         )
         c.execute(
             "UPDATE jobs SET state='cancelled', finished_at=?, updated_at=? WHERE state='queued' "
@@ -111,6 +117,8 @@ def delete(doc_id: int, user_id: int) -> None:
     s = get_settings()
     shutil.rmtree(s.temp_dir / f"doc-{doc_id}", ignore_errors=True)
     (s.cache_dir / "preview" / f"doc-{doc_id}").unlink(missing_ok=True)
+    for png in (s.cache_dir / "pages").glob(f"doc-{doc_id}-p*.png"):
+        png.unlink(missing_ok=True)
     db.audit("document.delete", user_id, f"document:{doc_id}", source=doc["source_kind"],
              filename=doc["original_filename"], state=doc["state"])
 

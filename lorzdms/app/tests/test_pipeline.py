@@ -353,3 +353,22 @@ def test_delete_review_documents_without_reimport(fake, tree, account, settings)
     drain()
     with pytest.raises(actions.ActionError):
         actions.delete(c, None)  # bereits archiviert
+
+
+def test_delete_never_reuses_id_and_respects_running_jobs(fake, tree, account, settings):
+    appsettings.set("processing_mode", "review")
+    a, _ = intake.register_upload(synth.text_pdf(["Spam eins"]), "a.pdf", None)
+    drain()
+    pages = settings.cache_dir / "pages"
+    pages.mkdir(parents=True, exist_ok=True)
+    (pages / f"doc-{a}-p1-w600.png").write_bytes(b"x")
+    # laufender Job blockiert das Löschen
+    jid = jobqueue.enqueue("enrich_document", {"document_id": a})
+    db.execute("UPDATE jobs SET state='running' WHERE id=?", (jid,))
+    with pytest.raises(actions.ActionError):
+        actions.delete(a, None)
+    db.execute("UPDATE jobs SET state='done' WHERE id=?", (jid,))
+    actions.delete(a, None)
+    assert not list(pages.glob(f"doc-{a}-*"))
+    b, _ = intake.register_upload(synth.text_pdf(["Neu"]), "b.pdf", None)
+    assert b > a
