@@ -37,6 +37,8 @@ export default function Review({ id, go, me }: { id?: number; go: (to: string) =
   };
   const approveBatch = () =>
     act.run(async () => report(await api.send<BatchResult>("POST", "documents/approve-batch", { ids: approvable }), "freigegeben"));
+  const reprocessBatch = () =>
+    act.run(async () => report(await api.send<BatchResult>("POST", "documents/reprocess-batch", { ids: selected }), "neu analysiert"));
   const deleteBatch = () => {
     const n = deletable.length;
     if (!window.confirm(`${n === 1 ? "1 Dokument" : `${n} Dokumente`} wirklich löschen?\n\n` +
@@ -58,6 +60,7 @@ export default function Review({ id, go, me }: { id?: number; go: (to: string) =
             {approvable.length > 0 && (
               <button className="btn btn-primary" disabled={act.busy} onClick={approveBatch}>{approvable.length} Vorschläge bestätigen</button>
             )}
+            <button className="btn" disabled={act.busy} onClick={reprocessBatch}>{selected.length} {t("reanalyze").toLowerCase()}</button>
             {deletable.length > 0 && (
               <button className="btn btn-danger" disabled={act.busy} onClick={deleteBatch}>{deletable.length} löschen</button>
             )}

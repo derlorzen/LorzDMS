@@ -167,3 +167,14 @@ def test_delete_documents_api(client):
     assert [x["ok"] for x in r["results"]] == [True, False]
     assert db.one("SELECT COUNT(*) FROM documents")[0] == 0
     assert db.one("SELECT COUNT(*) FROM audit_log WHERE action='document.delete'")[0] == 2
+
+
+def test_reprocess_batch_api(client):
+    client.get("/api/me", headers=H1)
+    r = client.post("/api/documents/upload", files={"files": ("a.pdf", synth.text_pdf(["Test"]))}, headers=H1)
+    a = r.json()["results"][0]["document_id"]
+    db.execute("UPDATE documents SET state='needs_review'")
+    r = client.post("/api/documents/reprocess-batch", json={"ids": [a, 9999]}, headers=H1).json()
+    assert [x["ok"] for x in r["results"]] == [True, False]
+    assert db.one("SELECT state FROM documents WHERE id=?", (a,))[0] != "needs_review"
+    assert db.one("SELECT COUNT(*) FROM jobs WHERE kind='process_document' AND state='queued'")[0] >= 1
