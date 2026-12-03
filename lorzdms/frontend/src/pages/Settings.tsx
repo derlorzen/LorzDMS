@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api, Me } from "../api";
 import { fmtDate, t } from "../i18n";
 import { ErrorBox, Field, Notice, Section, useAction, useApi } from "../ui";
+import SearchSettings from "../components/SearchSettings";
 
 type S = {
   processing_mode: string; auto_threshold: number; suggest_threshold: number; ai_confidence_cap: number; allow_external_ai: boolean;
@@ -123,6 +124,7 @@ export default function Settings({ me }: { me: Me }) {
             <p className="text-xs muted">Gemini, Azure OpenAI und weitere Anbieter sind über OpenAI-kompatible Endpunkte nutzbar; eigene Adapter folgen.</p>
           </div>
         </Section>
+        <SearchSettings />
         <Section title="Benutzer">
           <table className="tbl">
             <thead><tr><th>Name</th><th>Rolle</th><th>Zuletzt</th></tr></thead>

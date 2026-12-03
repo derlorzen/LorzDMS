@@ -31,6 +31,9 @@ DEFAULTS: dict[str, Any] = {
     "reminder_days_default": 3,
     "reminder_hour": 8,  # Erinnerungen frühestens ab dieser Stunde (Ortszeit) senden
     "notify_service": "persistent_notification.create",  # oder notify.mobile_app_<gerät>
+    # Natürlichsprachige Suche
+    "household_members": [],  # [{"name": "Anton", "aliases": ["Anton Beispiel"]}]
+    "search_ai": {"enabled": False},  # {"enabled", "base_url", "model"}; Key als Secret search_ai_key
 }
 
 

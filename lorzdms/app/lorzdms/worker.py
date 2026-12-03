@@ -35,6 +35,9 @@ def handle(job: dict) -> None:
         n = organize.run_reminders(notify.send)
         db.set_setting("reminders_last_run", {"at": db.utcnow(), "sent": n, "status": "ok"})
         log.info("Fristen-Erinnerungen: %d gesendet", n)
+    elif kind == "enrich_document":
+        from .search import enrich
+        enrich.apply(int(payload["document_id"]), use_ai=bool(payload.get("use_ai", True)), strict=True)
     elif kind == "maintenance":
         jobqueue.purge_finished()
     else:

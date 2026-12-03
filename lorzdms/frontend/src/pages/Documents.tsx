@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { api, Doc, Me, TagCount } from "../api";
+import { api, Doc, Me, SearchPlan, SearchResult, TagCount } from "../api";
 import { fmtDate, t } from "../i18n";
 import DocDetail from "../components/DocDetail";
 import { ErrorBox, Notice, StateBadge, useAction, useApi } from "../ui";
@@ -47,6 +47,9 @@ export default function Documents({ id, go, me }: { id?: number; go: (to: string
   const fileRef = useRef<HTMLInputElement>(null);
   const act = useAction();
   const [uploaded, setUploaded] = useState<string | null>(null);
+  const [askQ, setAskQ] = useState("");
+  const [ask, setAsk] = useState<SearchResult | null>(null);
+  const askAct = useAction();
 
   useEffect(() => {
     const on = () => {
@@ -86,7 +89,10 @@ export default function Documents({ id, go, me }: { id?: number; go: (to: string
       list.reload();
     });
   const canUpload = me.role === "admin" || me.role === "editor";
-  const items = list.data?.items ?? [];
+  const runAsk = (body: { q?: string; plan?: SearchPlan }) =>
+    askAct.run(async () => setAsk(await api.send<SearchResult>("POST", "search", { ...body, limit: 120 })));
+  const items = ask ? ask.items : list.data?.items ?? [];
+  const total = ask ? ask.total : list.data?.total ?? 0;
   const m = meta.data;
   // Übergeordnete Ordner mit aufsummierter Anzahl ergänzen (Filter schließt Unterordner ein)
   const folderOptions = (() => {
@@ -105,7 +111,7 @@ export default function Documents({ id, go, me }: { id?: number; go: (to: string
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="h1">{t("documents")} <span className="muted text-sm font-normal">({list.data?.total ?? 0})</span></h1>
+        <h1 className="h1">{t("documents")} <span className="muted text-sm font-normal">({total})</span></h1>
         <div className="flex gap-2">
           <div className="inline-flex overflow-hidden rounded-md border border-slate-300 dark:border-slate-700" role="group" aria-label="Ansicht">
             {(["grid", "list"] as const).map((v) => (
@@ -124,9 +130,18 @@ export default function Documents({ id, go, me }: { id?: number; go: (to: string
         </div>
       </div>
       {uploaded && <Notice tone="ok">{uploaded}</Notice>}
-      <ErrorBox error={list.error || act.error} />
+      <ErrorBox error={list.error || act.error || askAct.error} />
 
-      <form onSubmit={(e) => { e.preventDefault(); apply(form); }} className="panel space-y-2 p-3">
+      <form onSubmit={(e) => { e.preventDefault(); if (askQ.trim()) runAsk({ q: askQ.trim() }); }} className="panel space-y-2 p-3">
+        <div className="flex gap-2">
+          <input className="input" type="search" aria-label="Frag LorzDMS" placeholder="Frag LorzDMS, z. B. „Arztberichte mit Blutbild von Anton“"
+            value={askQ} onChange={(e) => setAskQ(e.target.value)} />
+          <button className="btn btn-primary whitespace-nowrap" type="submit" disabled={askAct.busy || !askQ.trim()}>{askAct.busy ? "Suche …" : "Fragen"}</button>
+        </div>
+        {ask && <AskChips result={ask} busy={askAct.busy} onChange={(plan) => runAsk({ plan })} onClose={() => { setAsk(null); setAskQ(""); }} />}
+      </form>
+
+      {!ask && <form onSubmit={(e) => { e.preventDefault(); apply(form); }} className="panel space-y-2 p-3">
         <div className="flex gap-2">
           <input className="input" type="search" placeholder="Volltext durchsuchen …" value={form.q} onChange={(e) => setForm({ ...form, q: e.target.value })} />
           <button className="btn btn-primary" type="submit">{t("search").replace(" …", "")}</button>
@@ -178,9 +193,9 @@ export default function Documents({ id, go, me }: { id?: number; go: (to: string
             <button type="button" className="muted underline" onClick={() => apply({ ...EMPTY, sort: form.sort })}>alle Filter löschen</button>
           </div>
         )}
-      </form>
+      </form>}
 
-      {canUpload && (
+      {canUpload && !ask && (
         <div
           className="hidden rounded-lg border-2 border-dashed border-slate-300 p-3 text-center text-sm muted dark:border-slate-700 sm:block"
           onDragOver={(e) => e.preventDefault()}
@@ -219,8 +234,9 @@ export default function Documents({ id, go, me }: { id?: number; go: (to: string
           </table>
         </div>
       )}
-      {list.data && items.length === 0 && <p className="p-4 text-sm muted">{t("empty")}</p>}
-      {list.data && items.length < list.data.total && (
+      {(ask || list.data) && items.length === 0 && <p className="p-4 text-sm muted">{t("empty")}</p>}
+      {ask && items.length < ask.total && <p className="text-center text-xs muted">{items.length} von {ask.total} Treffern angezeigt. Bitte die Frage genauer stellen.</p>}
+      {!ask && list.data && items.length < list.data.total && (
         <div className="text-center">
           <button className="btn" disabled={list.loading} onClick={() => setLimit(Math.min(limit + PAGE, 200))}>
             Mehr anzeigen ({items.length} von {list.data.total})
@@ -229,6 +245,40 @@ export default function Documents({ id, go, me }: { id?: number; go: (to: string
         </div>
       )}
     </>
+  );
+}
+
+const PLAN_LISTS: [keyof SearchPlan, string][] = [
+  ["persons", "Person"], ["subtypes", "Art"], ["document_types", "Typ"], ["tags", "Tag"], ["keywords", "enthält"],
+];
+
+function AskChips({ result, busy, onChange, onClose }: { result: SearchResult; busy: boolean; onChange: (p: SearchPlan) => void; onClose: () => void }) {
+  const p = result.plan;
+  const chip = "rounded-full bg-brand-100 px-2 py-0.5 text-brand-700 hover:bg-brand-200 disabled:opacity-50 dark:bg-brand-700/30 dark:text-brand-100";
+  const without = (k: keyof SearchPlan, v?: string): SearchPlan =>
+    ({ ...p, [k]: Array.isArray(p[k]) ? (p[k] as string[]).filter((x) => x !== v) : null });
+  const keywordsOr = p.keywords.length > 1;
+  return (
+    <div className="space-y-1 text-xs">
+      <div className="flex flex-wrap items-center gap-1">
+        <span className="muted">{p.source === "ki" ? "Verstanden als:" : p.source === "regeln" ? "Einfach übersetzt:" : "Filter:"}</span>
+        {PLAN_LISTS.flatMap(([k, label]) => (p[k] as string[]).map((v) => (
+          <button type="button" key={`${k}:${v}`} disabled={busy} className={chip} onClick={() => onChange(without(k, v))}
+            title={k === "keywords" && keywordsOr ? "Stichworte sind mit ODER verknüpft" : undefined}>{label}: {v} ×</button>
+        )))}
+        {p.sender && <button type="button" disabled={busy} className={chip} onClick={() => onChange(without("sender"))}>Absender: {p.sender} ×</button>}
+        {p.date_from && <button type="button" disabled={busy} className={chip} onClick={() => onChange(without("date_from"))}>ab {p.date_from} ×</button>}
+        {p.date_to && <button type="button" disabled={busy} className={chip} onClick={() => onChange(without("date_to"))}>bis {p.date_to} ×</button>}
+        <button type="button" className="muted underline" onClick={onClose}>Frage verwerfen</button>
+      </div>
+      {keywordsOr && <div className="muted">Stichworte: mindestens eines muss vorkommen.</div>}
+      {(result.note || p.note) && <div className="muted">{result.note || p.note}</div>}
+      {result.total === 0 && result.relaxed_total ? (
+        <div>Ohne die Stichworte gäbe es {result.relaxed_total} Treffer.{" "}
+          <button type="button" className="underline" disabled={busy} onClick={() => onChange({ ...p, keywords: [] })}>Stichworte entfernen</button>
+        </div>
+      ) : null}
+    </div>
   );
 }
 

@@ -328,6 +328,13 @@ def step_analyze(doc: dict) -> None:
     else:
         if linked or new_deadlines:
             journal(doc["id"], "organize", "ok", "Fristen und Vorgänge übernommen", cases=linked, deadlines=new_deadlines)
+    try:
+        from ..search import enrich
+        enrich.apply(doc["id"])
+        doc["metadata"] = load(doc["id"])["metadata"]
+    except Exception as exc:  # noqa: BLE001 - Suchmerkmale dürfen die Ablage nie blockieren
+        log.warning("Dokument %s: Suchmerkmale nicht ergänzt: %s", doc["id"], type(exc).__name__)
+        index(doc)
     set_state(doc, states.ANALYZED)
     journal(doc["id"], "analyze", "ok", "Entscheidung gespeichert", folder=folder, confidence=confidence,
             rules=[m["name"] for m in outcome.matched], reasons=reasons)
@@ -456,12 +463,25 @@ def step_verify(doc: dict) -> None:
 
 
 def index(doc: dict) -> None:
+    """Suchindex (FTS5) für ein Dokument neu schreiben – Spalten siehe Migration 0003."""
     text = get_text(doc["id"])
+    meta = doc.get("metadata") or {}
+    if isinstance(meta, str):
+        meta = json.loads(meta or "{}")
+    tags = doc.get("tags") or []
+    if isinstance(tags, str):
+        tags = json.loads(tags or "[]")
+    persons = [*(meta.get("household_persons") or []), meta.get("person") or "", meta.get("recipient") or "", *(meta.get("persons") or [])]
+    keywords = [*(meta.get("keywords") or []), *tags, meta.get("subtype") or ""]
+    summary = " ".join(x for x in (meta.get("summary_short"), meta.get("summary")) if isinstance(x, str))
     db.execute("DELETE FROM documents_fts WHERE rowid=?", (doc["id"],))
     db.execute(
-        "INSERT INTO documents_fts(rowid, title, filename, sender, document_type, body) VALUES (?,?,?,?,?,?)",
+        "INSERT INTO documents_fts(rowid, title, filename, sender, document_type, persons, keywords, summary, body) "
+        "VALUES (?,?,?,?,?,?,?,?,?)",
         (doc["id"], doc.get("title") or "", f"{doc['original_filename']} {doc.get('target_name') or ''}",
-         doc.get("sender") or "", doc.get("document_type") or "", text),
+         doc.get("sender") or "", doc.get("document_type") or "",
+         " ".join(p for p in persons if isinstance(p, str) and p), " ".join(k for k in keywords if isinstance(k, str) and k),
+         summary, text),
     )
 
 
