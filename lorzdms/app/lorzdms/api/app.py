@@ -415,6 +415,19 @@ def register_routes(app: FastAPI) -> None:
                 out.append({"id": i, "ok": False, "error": getattr(exc, "detail", str(exc))})
         return {"results": out}
 
+    @app.post("/api/documents/reprocess-batch")
+    def reprocess_batch(ids: list[int] = Body(..., embed=True), force_ocr: bool = Body(False, embed=True),
+                        user: User = Depends(editor)):
+        out = []
+        for i in ids[:200]:
+            try:
+                get_doc_for(user, i)
+                actions.reanalyze(i, user.id, force_ocr=force_ocr)
+                out.append({"id": i, "ok": True})
+            except (actions.ActionError, HTTPException) as exc:
+                out.append({"id": i, "ok": False, "error": getattr(exc, "detail", str(exc))})
+        return {"results": out}
+
     @app.post("/api/documents/delete-batch")
     def delete_batch(ids: list[int] = Body(..., embed=True), user: User = Depends(editor)):
         out = []
